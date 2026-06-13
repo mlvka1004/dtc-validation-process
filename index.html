@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DTC Validation Process</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b0f12;
+    --panel: #121820;
+    --panel-2: #161e27;
+    --line: #25323d;
+    --text: #e7ecef;
+    --muted: #8aa0ad;
+    --amber: #ffb627;
+    --cyan: #4fd1c5;
+    --green: #6ee7a8;
+    --red: #ff6b6b;
+  }
+
+  *{ box-sizing: border-box; margin:0; padding:0; }
+
+  html{ scroll-behavior: smooth; }
+
+  body{
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    line-height: 1.55;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(79,209,197,0.06), transparent 40%),
+      radial-gradient(circle at 90% 20%, rgba(255,182,39,0.05), transparent 45%);
+  }
+
+  .mono{ font-family: 'JetBrains Mono', monospace; }
+  .display{ font-family: 'Rajdhani', sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  /* ===================== HERO ===================== */
+  .hero{
+    padding: 70px 24px 56px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image: repeating-linear-gradient(90deg, rgba(79,209,197,0.05) 0px, rgba(79,209,197,0.05) 1px, transparent 1px, transparent 80px);
+    pointer-events:none;
+  }
+  .hero-inner{
+    max-width: 1080px; margin: 0 auto;
+    position: relative; z-index:1;
+    display:flex; flex-wrap:wrap; gap:40px; align-items:center; justify-content:space-between;
+  }
+  .hero-text{ flex:1 1 420px; }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    color: var(--cyan); font-size: 0.8rem; letter-spacing:0.25em;
+    text-transform: uppercase; margin-bottom:14px; display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{
+    content:""; width:24px; height:2px; background: var(--cyan); display:inline-block;
+  }
+  h1.display{
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-weight:700; line-height:1.05; color: var(--text);
+    margin-bottom: 18px;
+  }
+  h1.display span{ color: var(--amber); }
+  .hero-sub{ color: var(--muted); font-size: 1.05rem; max-width: 480px; }
+  .byline{
+    margin-top: 18px; font-family:'JetBrains Mono',monospace; font-size:0.78rem; color: var(--muted);
+    letter-spacing:0.04em;
+  }
+  .byline span{ color: var(--cyan); font-weight:500; }
+
+  /* Diagnostic readout panel */
+  .readout{
+    flex: 0 0 320px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 22px 24px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.02), 0 18px 40px rgba(0,0,0,0.35);
+  }
+  .readout-head{
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--muted);
+    letter-spacing:0.15em; text-transform:uppercase; margin-bottom: 14px;
+    border-bottom: 1px solid var(--line); padding-bottom: 10px;
+  }
+  .readout-head .dot{
+    width:8px; height:8px; border-radius:50%; background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    display:inline-block; margin-right:6px;
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{ opacity:1 } 50%{ opacity:0.35 } }
+  .code-row{ display:flex; justify-content:space-between; align-items:baseline; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .code-row:last-child{ border-bottom:none; }
+  .code-row .code{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:1.05rem; color: var(--amber); }
+  .code-row .desc{ font-size:0.78rem; color: var(--muted); text-align:right; max-width: 190px; }
+
+  /* ===================== SECTION SHELL ===================== */
+  .section{
+    max-width: 1080px; margin: 0 auto;
+    padding: 64px 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .section:last-of-type{ border-bottom:none; }
+  .section-head{ display:flex; align-items:baseline; gap:16px; margin-bottom: 32px; }
+  .section-num{
+    font-family:'JetBrains Mono',monospace; color: var(--cyan); font-size:0.85rem;
+    border: 1px solid var(--line); border-radius:4px; padding: 4px 8px;
+    flex-shrink:0;
+  }
+  .section-title{ font-family:'Rajdhani',sans-serif; text-transform:uppercase; letter-spacing:0.03em; font-size: 1.7rem; font-weight:700; }
+  .section-lead{ color: var(--muted); max-width: 680px; margin-bottom: 32px; font-size: 0.98rem; }
+
+  /* ===================== FLOW / SIGNATURE ===================== */
+  .flow{
+    display:flex; flex-wrap:wrap; gap:0; position:relative; counter-reset: step;
+  }
+  .flow-step{
+    flex: 1 1 150px; min-width: 150px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 20px 16px 18px;
+    position: relative;
+  }
+  .flow-step:not(:last-child)::after{
+    content:"";
+    position:absolute; top:50%; right:-1px; transform: translateY(-50%);
+    width: 0; height:0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-left: 8px solid var(--cyan);
+    z-index:2;
+    display:none;
+  }
+  @media (min-width: 760px){
+    .flow-step:not(:last-child)::after{ display:block; }
+  }
+  .flow-step-num{
+    counter-increment: step;
+    font-family:'JetBrains Mono',monospace; font-size:0.75rem; color: var(--cyan);
+    margin-bottom: 10px; display:block;
+  }
+  .flow-step-num::before{ content: "STEP " counter(step) " / "; }
+  .flow-step-title{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.05rem; text-transform:uppercase; letter-spacing:0.02em; margin-bottom:8px; }
+  .flow-step-desc{ font-size:0.84rem; color: var(--muted); }
+  .flow-step-tag{
+    margin-top:12px; display:inline-block; font-family:'JetBrains Mono',monospace; font-size:0.7rem;
+    color: var(--amber); border:1px solid rgba(255,182,39,0.35); padding:2px 8px; border-radius:3px; background: rgba(255,182,39,0.06);
+  }
+
+  .summary-trace{
+    margin-top: 36px; padding: 18px 20px; background: var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    font-family:'JetBrains Mono',monospace; font-size:0.82rem; color: var(--cyan);
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  }
+  .summary-trace .arrow{ color: var(--muted); }
+
+  /* ===================== EXPECTED RESULT CHECK GRID ===================== */
+  .check-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap:12px; }
+  .check-item{
+    display:flex; align-items:flex-start; gap:10px; padding: 12px 14px;
+    background: var(--panel); border:1px solid var(--line); border-radius:6px; font-size:0.9rem;
+  }
+  .check-item .mark{ color: var(--green); font-family:'JetBrains Mono',monospace; font-weight:700; flex-shrink:0; }
+
+  /* ===================== STATUS BIT TABLE ===================== */
+  table{ width:100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td{ text-align:left; padding: 12px 14px; border-bottom:1px solid var(--line); }
+  th{
+    font-family:'JetBrains Mono',monospace; font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase;
+    color: var(--cyan); border-bottom: 1px solid var(--line);
+  }
+  td{ color: var(--text); }
+  td.muted{ color: var(--muted); }
+  tr:hover td{ background: rgba(79,209,197,0.03); }
+  .table-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+  .table-wrap table{ border:none; }
+  .table-wrap th:first-child, .table-wrap td:first-child{ padding-left:18px; }
+
+  /* ===================== DTC CARDS ===================== */
+  .dtc-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap:20px; }
+  .dtc-card{
+    background: var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  .dtc-card-head{ padding: 18px 20px; border-bottom: 1px solid var(--line); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .dtc-card-code{ font-family:'JetBrains Mono',monospace; font-size:1.4rem; font-weight:700; }
+  .dtc-card-cat{
+    font-family:'JetBrains Mono',monospace; font-size:0.68rem; letter-spacing:0.12em; text-transform:uppercase;
+    padding:4px 9px; border-radius:3px; white-space:nowrap; height: fit-content;
+  }
+  .cat-P{ color: var(--amber); border:1px solid rgba(255,182,39,0.4); background: rgba(255,182,39,0.07); }
+  .cat-U{ color: var(--cyan); border:1px solid rgba(79,209,197,0.4); background: rgba(79,209,197,0.07); }
+  .cat-B{ color: var(--red); border:1px solid rgba(255,107,107,0.4); background: rgba(255,107,107,0.07); }
+
+  .dtc-card-body{ padding: 18px 20px; flex:1; display:flex; flex-direction:column; gap: 14px; }
+  .dtc-card-body h4{
+    font-family:'Rajdhani',sans-serif; text-transform:uppercase; font-size:0.78rem; letter-spacing:0.12em;
+    color: var(--muted); margin-bottom: 6px; font-weight:700;
+  }
+  .dtc-card-body p{ font-size:0.88rem; }
+  .dtc-card-body ul{ list-style:none; font-size:0.86rem; }
+  .dtc-card-body ul li{ padding: 3px 0; padding-left:14px; position:relative; color: var(--text); }
+  .dtc-card-body ul li::before{ content:"–"; position:absolute; left:0; color: var(--muted); }
+
+  .freeze{
+    background: var(--panel-2); border:1px solid var(--line); border-radius:6px; padding:12px 14px;
+    font-family:'JetBrains Mono',monospace; font-size:0.78rem; color: var(--cyan);
+    display:grid; grid-template-columns: 1fr 1fr; gap: 5px 14px;
+  }
+  .freeze span.val{ color: var(--text); float:right; }
+  .freeze-row{ display:flex; justify-content:space-between; gap: 6px; }
+  .freeze-row .k{ color: var(--muted); }
+
+  .mil-line{
+    font-size:0.85rem; padding-top:10px; border-top:1px dashed var(--line);
+    display:flex; gap:8px; align-items:flex-start;
+  }
+  .mil-line .lamp{
+    flex-shrink:0; width:10px; height:10px; border-radius:50%; margin-top:4px;
+    background: var(--amber); box-shadow:0 0 6px var(--amber);
+  }
+
+  /* ===================== UDS SERVICES ===================== */
+  .uds-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap:18px; margin-bottom: 18px; }
+  .uds-card{ background: var(--panel); border:1px solid var(--line); border-radius:8px; padding: 18px 20px; }
+  .uds-card .uds-id{ font-family:'JetBrains Mono',monospace; font-size:1.2rem; color: var(--amber); font-weight:700; margin-bottom: 4px; }
+  .uds-card .uds-name{ font-family:'Rajdhani',sans-serif; text-transform:uppercase; font-weight:700; letter-spacing:0.03em; font-size:0.95rem; color:var(--text); margin-bottom:10px; }
+  .uds-card .uds-req{
+    font-family:'JetBrains Mono',monospace; font-size:0.82rem; background: var(--panel-2); border:1px solid var(--line);
+    border-radius:4px; padding:6px 10px; margin-bottom:10px; display:inline-block; color: var(--cyan);
+  }
+  .uds-card .uds-purpose{ font-size:0.85rem; color: var(--muted); }
+  .verify-strip{
+    display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; font-family:'JetBrains Mono',monospace; font-size:0.85rem;
+    background: var(--panel-2); border:1px solid var(--line); border-radius:8px; padding: 14px 18px;
+  }
+  .verify-strip .arrow{ color: var(--muted); }
+  .verify-strip .ok{ color: var(--green); }
+
+  /* ===================== FAULT INJECTION GRID ===================== */
+  .fault-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap:14px; }
+  .fault-item{
+    background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px;
+    font-size:0.9rem; display:flex; flex-direction:column; gap:8px;
+  }
+  .fault-item .glyph{
+    font-family:'JetBrains Mono',monospace; font-size:1.2rem; color: var(--cyan);
+  }
+
+  /* ===================== ENVIRONMENT DIAGRAM ===================== */
+  .env-flow{ display:flex; align-items:center; gap:0; flex-wrap:wrap; justify-content:center; margin-bottom: 28px; }
+  .env-node{
+    background: var(--panel); border:1px solid var(--line); border-radius:8px; padding: 16px 18px;
+    font-family:'JetBrains Mono',monospace; font-size:0.82rem; text-align:center; min-width:140px;
+    color: var(--text);
+  }
+  .env-node .label{ display:block; font-family:'Rajdhani',sans-serif; text-transform:uppercase; font-weight:700; font-size:0.95rem; letter-spacing:0.03em; margin-bottom:4px; color: var(--cyan); }
+  .env-arrow{ color: var(--muted); padding: 0 12px; font-family:'JetBrains Mono',monospace; }
+  .tools-row{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+  .tool-pill{
+    font-family:'JetBrains Mono',monospace; font-size:0.82rem; border:1px solid var(--line); border-radius:20px;
+    padding: 6px 16px; color: var(--amber); background: rgba(255,182,39,0.05);
+  }
+
+  /* ===================== CATEGORIES ===================== */
+  .cat-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap:16px; }
+  .cat-card{ border-radius:8px; padding: 18px 20px; border:1px solid var(--line); background: var(--panel); }
+  .cat-card .letter{ font-family:'JetBrains Mono',monospace; font-size:2rem; font-weight:700; line-height:1; }
+  .cat-card .name{ font-family:'Rajdhani',sans-serif; text-transform:uppercase; font-weight:700; letter-spacing:0.03em; margin: 6px 0 4px; font-size:1rem; }
+  .cat-card .desc{ font-size:0.85rem; color: var(--muted); }
+
+  /* ===================== TWO COL LISTS (Best practices / Benefits) ===================== */
+  .two-col{ display:grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  @media (max-width: 720px){ .two-col{ grid-template-columns: 1fr; } }
+  .list-panel{ background: var(--panel); border:1px solid var(--line); border-radius:8px; padding: 22px 24px; }
+  .list-panel h3{ font-family:'Rajdhani',sans-serif; text-transform:uppercase; letter-spacing:0.05em; font-size:1.05rem; margin-bottom:14px; color: var(--cyan); }
+  .list-panel ol, .list-panel ul{ list-style:none; }
+  .list-panel li{ font-size:0.92rem; padding: 8px 0; border-bottom:1px dashed var(--line); display:flex; gap:10px; }
+  .list-panel li:last-child{ border-bottom:none; }
+  .list-panel ol li .n{ font-family:'JetBrains Mono',monospace; color: var(--muted); flex-shrink:0; }
+  .list-panel ul li .mark{ color: var(--green); flex-shrink:0; }
+
+  /* ===================== FOOTER ===================== */
+  footer{
+    text-align:center; padding: 40px 24px 60px; color: var(--muted); font-size:0.8rem;
+    font-family:'JetBrains Mono',monospace;
+  }
+  footer .tags{ margin-top: 14px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  footer .credit{ margin-top: 10px; color: var(--text); letter-spacing: 0.02em; }
+  footer .tag{ border:1px solid var(--line); border-radius:14px; padding:4px 12px; color: var(--cyan); }
+
+  @media (max-width:600px){
+    .hero{ padding: 50px 18px 40px; }
+    .section{ padding: 44px 18px; }
+    .freeze{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <div class="eyebrow">UDS · ECU Diagnostics · Functional Safety</div>
+        <h1 class="display">DTC Validation <span>Process</span></h1>
+        <p class="hero-sub">A standardized code is stored in the ECU the moment a fault is detected — pinpointing the root cause and accelerating diagnosis. This is the step-by-step process for proving it works.</p>
+        <p class="byline">Compiled by <span>Ms. Malavika J</span> · Engineer Development, Tata Technologies</p>
+      </div>
+      <div class="readout">
+        <div class="readout-head"><span><span class="dot"></span>Live Fault Memory</span><span>3 / 3</span></div>
+        <div class="code-row"><span class="code">P0128</span><span class="desc">Coolant temp below thermostat regulating temp</span></div>
+        <div class="code-row"><span class="code">U0100</span><span class="desc">Lost communication with ECM / PCM</span></div>
+        <div class="code-row"><span class="code">B1000</span><span class="desc">ECU configuration error</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 1. WHAT IS DTC ============ -->
+  <section class="section" id="what">
+    <div class="section-head">
+      <span class="section-num">01</span>
+      <h2 class="section-title">What is a DTC?</h2>
+    </div>
+    <p class="section-lead">A Diagnostic Trouble Code (DTC) is a standardized code stored in the ECU when a fault is detected. It helps identify the root cause of failures and speeds up diagnostics.</p>
+  </section>
+
+  <!-- ============ 2. VALIDATION PROCESS FLOW (SIGNATURE) ============ -->
+  <section class="section" id="process">
+    <div class="section-head">
+      <span class="section-num">02</span>
+      <h2 class="section-title">Validation Process — Step by Step</h2>
+    </div>
+    <div class="flow">
+      <div class="flow-step">
+        <span class="flow-step-num"></span>
+        <div class="flow-step-title">Inject Fault</div>
+        <div class="flow-step-desc">Create a fault condition in a sensor, actuator, network, or software.</div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-step-num"></span>
+        <div class="flow-step-title">Trigger Monitor</div>
+        <div class="flow-step-desc">Allow the ECU diagnostic monitor to run and detect the fault.</div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-step-num"></span>
+        <div class="flow-step-title">Verify DTC Storage</div>
+        <div class="flow-step-desc">Check whether the ECU stores the DTC with the correct status bits.</div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-step-num"></span>
+        <div class="flow-step-title">Read DTC</div>
+        <div class="flow-step-desc">Use UDS service ReadDTCInformation to read DTC details.</div>
+        <span class="flow-step-tag">0x19</span>
+      </div>
+      <div class="flow-step">
+        <span class="flow-step-num"></span>
+        <div class="flow-step-title">Clear DTC</div>
+        <div class="flow-step-desc">Use UDS service ClearDiagnosticInformation to clear stored DTCs.</div>
+        <span class="flow-step-tag">0x14</span>
+      </div>
+      <div class="flow-step">
+        <span class="flow-step-num"></span>
+        <div class="flow-step-title">Recheck Status</div>
+        <div class="flow-step-desc">Verify the DTC is cleared and diagnostic monitors behave correctly.</div>
+      </div>
+    </div>
+
+    <div class="summary-trace">
+      <span>Fault Injection</span><span class="arrow">→</span>
+      <span>Trigger Monitor</span><span class="arrow">→</span>
+      <span>DTC Stored</span><span class="arrow">→</span>
+      <span>Read DTC (0x19)</span><span class="arrow">→</span>
+      <span>Verify Data</span><span class="arrow">→</span>
+      <span>Clear DTC (0x14)</span><span class="arrow">→</span>
+      <span>Recheck Status</span>
+    </div>
+
+    <p class="section-lead" style="margin-top:32px; margin-bottom:16px;">Expected result of a successful run:</p>
+    <div class="check-grid">
+      <div class="check-item"><span class="mark">✔</span><span>Correct DTC stored with valid status bits</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Freeze frame data captured (if supported)</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>DTC cleared successfully</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>No unwanted DTCs generated</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 3. STATUS BITS ============ -->
+  <section class="section" id="status">
+    <div class="section-head">
+      <span class="section-num">03</span>
+      <h2 class="section-title">DTC Status Bits Explained</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Status Bit</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono">Test Failed</td><td>Fault detected in current cycle</td></tr>
+          <tr><td class="mono">Test Failed This Drive Cycle</td><td>Failure occurred during current drive cycle</td></tr>
+          <tr><td class="mono">Test Not Completed Since Last Clear</td><td>Monitor not executed after DTC clear</td></tr>
+          <tr><td class="mono">Test Not Completed This Drive Cycle</td><td>Monitor skipped in current cycle</td></tr>
+          <tr><td class="mono">MIL Requested</td><td>Check Engine Lamp requested</td></tr>
+          <tr><td class="mono">Confirmed DTC</td><td>Fault confirmed by ECU</td></tr>
+          <tr><td class="mono">Pending DTC</td><td>Fault detected but not yet confirmed</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 4. DTC EXAMPLES ============ -->
+  <section class="section" id="examples">
+    <div class="section-head">
+      <span class="section-num">04</span>
+      <h2 class="section-title">DTC Examples</h2>
+    </div>
+    <div class="dtc-grid">
+
+      <!-- P0128 -->
+      <div class="dtc-card">
+        <div class="dtc-card-head">
+          <div class="dtc-card-code">P0128</div>
+          <div class="dtc-card-cat cat-P">Powertrain · P</div>
+        </div>
+        <div class="dtc-card-body">
+          <div>
+            <h4>Description</h4>
+            <p>Engine coolant temperature does not reach the expected operating temperature.</p>
+          </div>
+          <div>
+            <h4>Possible Causes</h4>
+            <ul>
+              <li>Thermostat stuck open</li>
+              <li>Low coolant level</li>
+              <li>Faulty coolant temperature sensor</li>
+              <li>Wiring issue</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Freeze Frame Example</h4>
+            <div class="freeze">
+              <div class="freeze-row"><span class="k">Engine RPM</span><span class="val">1800 RPM</span></div>
+              <div class="freeze-row"><span class="k">Vehicle Speed</span><span class="val">60 km/h</span></div>
+              <div class="freeze-row"><span class="k">Coolant Temp</span><span class="val">65°C</span></div>
+              <div class="freeze-row"><span class="k">Ambient Temp</span><span class="val">25°C</span></div>
+              <div class="freeze-row"><span class="k">Battery Voltage</span><span class="val">13.5 V</span></div>
+            </div>
+          </div>
+          <div class="mil-line"><span class="lamp"></span><span>MIL turns ON after confirmation.</span></div>
+        </div>
+      </div>
+
+      <!-- U0100 -->
+      <div class="dtc-card">
+        <div class="dtc-card-head">
+          <div class="dtc-card-code">U0100</div>
+          <div class="dtc-card-cat cat-U">Network · U</div>
+        </div>
+        <div class="dtc-card-body">
+          <div>
+            <h4>Description</h4>
+            <p>Communication with the Engine Control Module is lost.</p>
+          </div>
+          <div>
+            <h4>Possible Causes</h4>
+            <ul>
+              <li>CAN wiring issue</li>
+              <li>ECU power supply fault</li>
+              <li>Network configuration error</li>
+              <li>Faulty ECM</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Freeze Frame Example</h4>
+            <div class="freeze">
+              <div class="freeze-row"><span class="k">Bus Load</span><span class="val">45%</span></div>
+              <div class="freeze-row"><span class="k">Vehicle Speed</span><span class="val">0 km/h</span></div>
+              <div class="freeze-row"><span class="k">Ignition State</span><span class="val">ON</span></div>
+              <div class="freeze-row"><span class="k">Battery Voltage</span><span class="val">12.8 V</span></div>
+            </div>
+          </div>
+          <div class="mil-line"><span class="lamp" style="background:var(--cyan); box-shadow:0 0 6px var(--cyan);"></span><span>MIL behavior depends on OEM implementation.</span></div>
+        </div>
+      </div>
+
+      <!-- B1000 -->
+      <div class="dtc-card">
+        <div class="dtc-card-head">
+          <div class="dtc-card-code">B1000</div>
+          <div class="dtc-card-cat cat-B">Body · B</div>
+        </div>
+        <div class="dtc-card-body">
+          <div>
+            <h4>Description</h4>
+            <p>Invalid or missing ECU configuration detected.</p>
+          </div>
+          <div>
+            <h4>Possible Causes</h4>
+            <ul>
+              <li>Incorrect flashing</li>
+              <li>Corrupted NVM data</li>
+              <li>Variant coding mismatch</li>
+              <li>Software update failure</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Freeze Frame Example</h4>
+            <div class="freeze">
+              <div class="freeze-row"><span class="k">Ignition Cycle</span><span class="val">15</span></div>
+              <div class="freeze-row"><span class="k">Software Version</span><span class="val">v2.3.1</span></div>
+              <div class="freeze-row"><span class="k">Configuration ID</span><span class="val">Invalid</span></div>
+              <div class="freeze-row"><span class="k">Battery Voltage</span><span class="val">13.2 V</span></div>
+            </div>
+          </div>
+          <div class="mil-line"><span class="lamp" style="background:var(--red); box-shadow:0 0 6px var(--red);"></span><span>Warning lamp or system message displayed.</span></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 5. UDS SERVICES ============ -->
+  <section class="section" id="uds">
+    <div class="section-head">
+      <span class="section-num">05</span>
+      <h2 class="section-title">UDS Services Used in DTC Validation</h2>
+    </div>
+    <div class="uds-grid">
+      <div class="uds-card">
+        <div class="uds-id">0x19</div>
+        <div class="uds-name">ReadDTCInformation</div>
+        <span class="uds-req">19 02</span>
+        <p class="uds-purpose">Read DTCs and status information.</p>
+      </div>
+      <div class="uds-card">
+        <div class="uds-id">0x14</div>
+        <div class="uds-name">ClearDiagnosticInformation</div>
+        <span class="uds-req">14 FF FF FF</span>
+        <p class="uds-purpose">Clear stored DTCs.</p>
+      </div>
+    </div>
+    <div class="verify-strip">
+      <span style="color:var(--muted); text-transform:uppercase; font-size:0.72rem; letter-spacing:0.12em;">Verification After Clear</span>
+      <span class="arrow">→</span>
+      <span>Request: <span style="color:var(--amber)">19 02</span></span>
+      <span class="arrow">→</span>
+      <span class="ok">Expected Response: No DTC Present</span>
+    </div>
+  </section>
+
+  <!-- ============ 6. FAULT INJECTION METHODS ============ -->
+  <section class="section" id="injection">
+    <div class="section-head">
+      <span class="section-num">06</span>
+      <h2 class="section-title">Fault Injection Methods</h2>
+    </div>
+    <div class="fault-grid">
+      <div class="fault-item"><span class="glyph">⊘</span>Open Circuit</div>
+      <div class="fault-item"><span class="glyph">⏵+</span>Short to Battery (+V)</div>
+      <div class="fault-item"><span class="glyph">⏚</span>Short to Ground (GND)</div>
+      <div class="fault-item"><span class="glyph">≠</span>Out-of-Range Signal Values</div>
+      <div class="fault-item"><span class="glyph">∿</span>Intermittent Fault Injection</div>
+      <div class="fault-item"><span class="glyph">✕</span>Component Failure Simulation</div>
+    </div>
+  </section>
+
+  <!-- ============ 7. VALIDATION ENVIRONMENT ============ -->
+  <section class="section" id="env">
+    <div class="section-head">
+      <span class="section-num">07</span>
+      <h2 class="section-title">DTC Validation Environment</h2>
+    </div>
+    <div class="env-flow">
+      <div class="env-node"><span class="label">Fault Injection Unit</span>Stimulus source</div>
+      <span class="env-arrow">→</span>
+      <div class="env-node"><span class="label">ECU (DUT)</span>Device under test</div>
+      <span class="env-arrow">→</span>
+      <div class="env-node"><span class="label">CAN Interface</span>CANoe</div>
+      <span class="env-arrow">→</span>
+      <div class="env-node"><span class="label">CAN Bus</span>Vehicle network</div>
+    </div>
+    <p class="section-lead" style="margin-bottom:14px;">Tools used</p>
+    <div class="tools-row">
+      <span class="tool-pill">CANoe</span>
+      <span class="tool-pill">CANalyzer</span>
+      <span class="tool-pill">INCA</span>
+      <span class="tool-pill">CANape</span>
+    </div>
+  </section>
+
+  <!-- ============ 8. VALIDATION CHECKLIST ============ -->
+  <section class="section" id="checklist">
+    <div class="section-head">
+      <span class="section-num">08</span>
+      <h2 class="section-title">Validation Checklist</h2>
+    </div>
+    <div class="check-grid">
+      <div class="check-item"><span class="mark">✔</span><span>Confirm fault injection is active</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Verify monitor conditions are met</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Check DTC storage with correct code</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Verify status bits update correctly</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Check MIL behavior (ON/OFF)</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Verify freeze frame data</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Clear DTC and verify removal</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Ensure no unexpected DTCs exist</span></div>
+      <div class="check-item"><span class="mark">✔</span><span>Repeat for all fault conditions</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 9. CATEGORIES ============ -->
+  <section class="section" id="categories">
+    <div class="section-head">
+      <span class="section-num">09</span>
+      <h2 class="section-title">DTC Categories</h2>
+    </div>
+    <div class="cat-grid">
+      <div class="cat-card">
+        <div class="letter" style="color:var(--amber);">P</div>
+        <div class="name">Powertrain</div>
+        <div class="desc">Engine, transmission, emission-related faults</div>
+      </div>
+      <div class="cat-card">
+        <div class="letter" style="color:var(--red);">B</div>
+        <div class="name">Body</div>
+        <div class="desc">Body electronics and comfort systems</div>
+      </div>
+      <div class="cat-card">
+        <div class="letter" style="color:var(--cyan);">U</div>
+        <div class="name">Network</div>
+        <div class="desc">Communication and network-related faults</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10 & 11. BEST PRACTICES & BENEFITS ============ -->
+  <section class="section" id="practices">
+    <div class="section-head">
+      <span class="section-num">10–11</span>
+      <h2 class="section-title">Best Practices &amp; Benefits</h2>
+    </div>
+    <div class="two-col">
+      <div class="list-panel">
+        <h3>Best Practices</h3>
+        <ol>
+          <li><span class="n">01</span><span>Follow OEM diagnostic specifications.</span></li>
+          <li><span class="n">02</span><span>Use real fault conditions whenever possible.</span></li>
+          <li><span class="n">03</span><span>Verify status bits and freeze frame data.</span></li>
+          <li><span class="n">04</span><span>Maintain traceability with requirements.</span></li>
+          <li><span class="n">05</span><span>Automate regression testing.</span></li>
+          <li><span class="n">06</span><span>Document observations and results.</span></li>
+        </ol>
+      </div>
+      <div class="list-panel">
+        <h3>Benefits of DTC Validation</h3>
+        <ul>
+          <li><span class="mark">✔</span><span>Improves vehicle reliability and safety</span></li>
+          <li><span class="mark">✔</span><span>Enables faster diagnosis and repair</span></li>
+          <li><span class="mark">✔</span><span>Enhances customer satisfaction</span></li>
+          <li><span class="mark">✔</span><span>Supports regulatory compliance</span></li>
+          <li><span class="mark">✔</span><span>Reduces warranty costs</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 12. FLOW SUMMARY / KEY TAKEAWAY ============ -->
+  <section class="section" id="summary">
+    <div class="section-head">
+      <span class="section-num">12</span>
+      <h2 class="section-title">Validation Flow Summary</h2>
+    </div>
+    <div class="summary-trace">
+      <span>Fault Injection</span><span class="arrow">→</span>
+      <span>Trigger Monitor</span><span class="arrow">→</span>
+      <span>DTC Stored</span><span class="arrow">→</span>
+      <span>Read DTC (0x19)</span><span class="arrow">→</span>
+      <span>Verify Data</span><span class="arrow">→</span>
+      <span>Clear DTC (0x14)</span><span class="arrow">→</span>
+      <span>Recheck Status</span>
+    </div>
+    <p class="section-lead" style="margin-top:28px; margin-bottom:0; max-width:760px;">
+      <strong style="color:var(--text)">Key takeaway —</strong> effective DTC validation ensures that ECUs accurately detect, store, report, and clear faults, contributing to vehicle safety, diagnostic compliance, and customer trust.
+    </p>
+  </section>
+
+  <footer>
+    <div>DTC Validation Process · Reliable Diagnostics for Safe &amp; Smart Vehicles</div>
+    <div class="credit">Compiled &amp; designed by Ms. Malavika J — Engineer Development, Tata Technologies</div>
+    <div class="tags">
+      <span class="tag">#DTC</span>
+      <span class="tag">#Diagnostics</span>
+      <span class="tag">#UDS</span>
+      <span class="tag">#AUTOSAR</span>
+      <span class="tag">#ECUValidation</span>
+      <span class="tag">#CANoe</span>
+      <span class="tag">#AutomotiveTesting</span>
+      <span class="tag">#EmbeddedSystems</span>
+      <span class="tag">#FunctionalSafety</span>
+    </div>
+  </footer>
+
+</body>
+</html>
